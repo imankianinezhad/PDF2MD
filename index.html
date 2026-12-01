@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PDF to Markdown Converter</title>
+<title>PDF &amp; Image to Markdown Converter</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Vazirmatn:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f6f7fb;--card:#fff;--tx:#14171f;--mu:#667085;--bd:#e4e7ee;--ac:#4f46e5;--ac2:#7c3aed;--ok:#059669;--er:#dc2626;--code:#f1f3f9;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -44,21 +44,29 @@ textarea{resize:vertical;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consola
 .pv{overflow:auto;background:var(--card);line-height:1.7}.pv table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}.pv td,.pv th{border:1px solid var(--bd);padding:6px 10px}.pv h1,.pv h2{border-bottom:1px solid var(--bd);padding-bottom:6px}
 .hide{display:none!important}
 footer{text-align:center;color:var(--mu);font-size:13px;padding:22px 0 8px}footer a{color:var(--ac);text-decoration:none;font-weight:600}
+.row{display:flex;gap:8px;margin-top:10px}.row .ib{flex:1;font-weight:600}.wide{width:100%;margin-top:8px;font-weight:600}
+.lbl{color:var(--mu);font-size:12px;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.05em}
+select{width:100%;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;margin-top:6px}
+#thumb{max-width:100%;max-height:140px;border-radius:10px;margin-top:10px;border:1px solid var(--bd);display:block}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
  <div class="logo">PDF→MD</div>
- <div><h1>PDF to Markdown Converter</h1><div class="sub">High-fidelity conversion · English · Français · فارسی</div></div>
+ <div><h1>PDF &amp; Image to Markdown</h1><div class="sub">High-fidelity conversion · English · Français · فارسی · PDF + OCR for images</div></div>
  <div class="sp"></div>
  <button class="ib" id="theme" aria-label="Toggle theme">◐</button>
 </header>
 <div class="grid">
  <section class="card side">
-  <div class="seg"><button id="tU" class="on">Upload file</button><button id="tL">From URL</button></div>
-  <div id="pU"><div class="drop" id="drop" tabindex="0"><div style="font-size:30px">📄</div><b>Drop a PDF here</b>or tap to browse</div><input type="file" id="file" accept="application/pdf,.pdf" class="hide"></div>
-  <div id="pL" class="hide"><input type="url" id="url" placeholder="https://example.com/document.pdf" dir="ltr"><button class="pri" id="load">Load from URL</button></div>
+  <div class="drop" id="drop" tabindex="0"><div style="font-size:30px">📄</div><b>Drag &amp; drop a PDF or image here</b>PDF · PNG · JPG · WebP · BMP · GIF</div>
+  <input type="file" id="file" accept="application/pdf,.pdf,image/*" class="hide">
+  <div class="row"><button class="ib" id="browse">📁 Choose file</button><button class="ib" id="pasteB">📋 Paste image</button></div>
+  <div class="sub" style="margin-top:6px">Tip: press Ctrl+V (⌘V) anywhere to paste an image or a link.</div>
+  <div class="lbl">Or load from a link</div>
+  <input type="url" id="url" placeholder="https://example.com/file.pdf or image" dir="ltr"><button class="ib wide" id="load">Load from link</button>
+  <img id="thumb" class="hide" alt="Preview of the image">
   <div class="fn" id="fn"></div>
   <div class="opts">
    <label><input type="checkbox" id="oT" checked> Detect tables</label>
@@ -67,10 +75,13 @@ footer{text-align:center;color:var(--mu);font-size:13px;padding:22px 0 8px}foote
    <label><input type="checkbox" id="oD" checked> Join hyphenated words</label>
    <label><input type="checkbox" id="oF" checked> Normalize Persian / Arabic characters</label>
    <label><input type="checkbox" id="oP"> Mark page breaks (---)</label>
+   <label><input type="checkbox" id="oR" checked> OCR scanned PDFs automatically</label>
+   <div id="ocrBox" class="hide"><div class="sub">OCR language (images)</div><select id="oL"><option value="eng+fra+fas">Auto (English + Français + فارسی)</option><option value="eng">English</option><option value="fra">Français</option><option value="fas">فارسی</option></select></div>
   </div>
   <button class="pri" id="go" disabled>Convert to Markdown</button>
   <div class="bar" id="bar"><i id="bi"></i></div>
   <div class="msg" id="msg"></div>
+  <div class="sub" id="eng" style="margin-top:8px"></div>
  </section>
  <section class="card">
   <div class="tool">
@@ -154,7 +165,7 @@ function makeTable(rows,lead){const cnt={};rows.forEach(r=>cnt[r.cells.length]=(
 function toMarkdown(pages){let lines=[];
  for(const P of pages)splitCols(P).forEach((c,ci)=>buildLines(c).forEach(l=>{l.pg=P.n;l.col=P.n+"-"+ci;l.H=P.H;lines.push(l)}));
  const chars=lines.reduce((a,l)=>a+l.text.length,0);
- if(chars<20*pages.length)say("This PDF has little or no text layer (likely scanned images). OCR is not available in this environment, so the output may be empty.","wa");
+ if(chars<20*pages.length)say("This PDF has little or no text layer (likely scanned). Enable “OCR scanned PDFs automatically” to read it.","wa");
  const edge=l=>l.y>l.H*.92||l.y<l.H*.08,key=t=>t.replace(/[0-9۰-۹٠-٩]+/g,"#").trim().toLowerCase();
  if(opt.hf&&pages.length>=3){const cnt={};for(const l of lines)if(edge(l))(cnt[key(l.text)]=cnt[key(l.text)]||new Set()).add(l.pg);
   const th=Math.max(2,Math.ceil(pages.length*.4));
@@ -203,29 +214,22 @@ function toMarkdown(pages){let lines=[];
   if(b.t==="li")out[out.length-1]="\u0000"+out[out.length-1]}
  let res="";out.forEach((s,k)=>{const li=s[0]==="\u0000",pl=k&&out[k-1][0]==="\u0000";const t=li?s.slice(1):s;res+=(k?(li&&pl?"\n":"\n\n"):"")+t});
  return res.trim()+"\n"}
-function readOpts(){opt={tables:$("#oT").checked,cols:$("#oC").checked,hf:$("#oH").checked,dh:$("#oD").checked,fa:$("#oF").checked,pb:$("#oP").checked}}
-async function convert(){if(!srcBuf)return;readOpts();$("#go").disabled=true;say("Reading PDF…");prog(.02);
+function readOpts(){opt={tables:$("#oT").checked,cols:$("#oC").checked,hf:$("#oH").checked,dh:$("#oD").checked,fa:$("#oF").checked,pb:$("#oP").checked,ocr:$("#oR").checked}}
+async function convert(){if(!srcBuf&&!srcImg)return;readOpts();if(srcImg)return convertImage();$("#go").disabled=true;say("Reading PDF…");prog(.02);
  try{const pdf=await pdfjsLib.getDocument({data:new Uint8Array(srcBuf.slice(0))}).promise,pages=[],fc={};
   for(let n=1;n<=pdf.numPages;n++){pages.push(await readPage(pdf,n,fc));prog(n/pdf.numPages*.9);say("Analyzing page "+n+" of "+pdf.numPages+"…");await tick()}
-  const m=toMarkdown(pages);$("#out").value=m;prog(1);setStats();render();
+  let m=toMarkdown(pages);if(opt.ocr&&m.replace(/\s/g,"").length<20*pdf.numPages)m=await ocrPdf(pdf);$("#out").value=m;prog(1);setStats();render();
   if(!$("#msg").classList.contains("wa"))say("Done · "+pdf.numPages+" page"+(pdf.numPages>1?"s":"")+" converted.","ok")}
  catch(e){prog(1);say(e&&e.name==="PasswordException"?"This PDF is password-protected.":"Could not convert this PDF: "+(e.message||e),"er")}
  $("#go").disabled=false}
 function setStats(){const v=$("#out").value.trim();$("#st").textContent=v?v.split(/\s+/).length.toLocaleString()+" words · "+v.length.toLocaleString()+" chars":""}
 function render(){const pv=$("#pv");pv.innerHTML=window.marked?marked.parse($("#out").value):"";pv.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,td,th").forEach(e=>e.setAttribute("dir","auto"))}
-function setBuf(buf,name){srcBuf=buf;srcName=name||"document.pdf";$("#fn").textContent="✓ "+srcName+" ("+(buf.byteLength/1048576).toFixed(2)+" MB)";$("#go").disabled=false;convert()}
-async function fromFile(f){if(!f)return;if(!/pdf$/i.test(f.type||f.name)){say("Please choose a PDF file.","er");return}setBuf(await f.arrayBuffer(),f.name)}
 const drop=$("#drop"),fi=$("#file");
-drop.onclick=()=>fi.click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")fi.click()};fi.onchange=()=>fromFile(fi.files[0]);
+drop.onclick=()=>fi.click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")fi.click()};fi.onchange=()=>{handle(fi.files[0]);fi.value=""};$("#browse").onclick=()=>fi.click();
 ["dragenter","dragover"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add("hot")}));
 ["dragleave","drop"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove("hot")}));
-drop.addEventListener("drop",e=>fromFile(e.dataTransfer.files[0]));
-$("#load").onclick=async()=>{const u=$("#url").value.trim();if(!/^https?:\/\//i.test(u)){say("Enter a valid http(s) address.","er");return}
- say("Downloading…");try{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);setBuf(await r.arrayBuffer(),decodeURIComponent(u.split("?")[0].split("/").pop()||"document.pdf"))}
- catch(e){say("The browser could not fetch this address (the server may block cross-site requests, or this page is sandboxed). Download the PDF and use Upload instead.","er")}};
+drop.addEventListener("drop",e=>handle(e.dataTransfer.files[0]));
 $("#go").onclick=convert;
-$("#tU").onclick=()=>{$("#tU").classList.add("on");$("#tL").classList.remove("on");$("#pU").classList.remove("hide");$("#pL").classList.add("hide")};
-$("#tL").onclick=()=>{$("#tL").classList.add("on");$("#tU").classList.remove("on");$("#pL").classList.remove("hide");$("#pU").classList.add("hide")};
 $("#vM").onclick=()=>{$("#vM").classList.add("on");$("#vP").classList.remove("on");$("#out").classList.remove("hide");$("#pv").classList.add("hide")};
 $("#vP").onclick=()=>{render();$("#vP").classList.add("on");$("#vM").classList.remove("on");$("#pv").classList.remove("hide");$("#out").classList.add("hide")};
 $("#out").oninput=()=>{setStats();render()};
@@ -235,6 +239,48 @@ $("#save").onclick=async()=>{const t=$("#out").value;if(!t){say("Nothing to save
   if(d){await d.save({filename:name,data:new Blob([t],{type:"text/markdown;charset=utf-8"})});say("Save requested: "+name,"ok");return}}catch(e){if(e&&e.code==="declined")return}
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/markdown;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();a.remove()};
 $("#theme").onclick=()=>{const r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dk?"light":"dark"};
+
+/* ---------- v2: images, OCR, paste, link ---------- */
+let srcImg=null,engine=null;
+const ep=(async()=>{try{const sm=window.claude&&await claude.use("sample");if(sm){let ok=false;try{ok=!!(await sm.limits()).images}catch(e){}if(ok)engine={n:"claude",s:sm}}}catch(e){}
+ engine=engine||{n:"tess"};$("#eng").textContent=engine.n==="claude"?"OCR engine: Claude Vision (high accuracy, asks permission on first use)":"OCR engine: Tesseract.js (runs in your browser, first run downloads language data)";$("#ocrBox").classList.toggle("hide",engine.n==="claude")})();
+async function handle(f,name){if(!f)return;const n=name||f.name||"file",pdf=/pdf/i.test(f.type)||/\.pdf$/i.test(n),img=/^image\//.test(f.type)||/\.(png|jpe?g|webp|bmp|gif)$/i.test(n);
+ if(!pdf&&!img){say("Unsupported file. Use a PDF or an image.","er");return}
+ const th=$("#thumb");if(img){th.src=URL.createObjectURL(f);th.classList.remove("hide")}else th.classList.add("hide");
+ srcName=n;if(pdf){srcImg=null;srcBuf=await f.arrayBuffer()}else{srcBuf=null;srcImg=f}
+ $("#fn").textContent="✓ "+n+" ("+(f.size/1048576).toFixed(2)+" MB)";$("#go").disabled=false;convert()}
+$("#load").onclick=async()=>{const u=$("#url").value.trim();if(!/^https?:\/\//i.test(u)){say("Enter a valid http(s) address.","er");return}
+ say("Downloading…");try{const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob(),nm=decodeURIComponent(u.split("?")[0].split("/").pop()||"file");
+  handle(new File([b],nm,{type:b.type||r.headers.get("content-type")||""}))}
+ catch(e){say("The browser could not fetch this link (the server may block cross-site requests, or this page is sandboxed). Download the file and use Choose file or drag & drop instead.","er")}};
+addEventListener("paste",e=>{const cd=e.clipboardData;if(!cd)return;
+ for(const it of cd.items)if(it.kind==="file"){const f=it.getAsFile();if(f){e.preventDefault();handle(f,f.name&&!/^image\.\w+$/i.test(f.name)?f.name:"pasted-image."+((f.type.split("/")[1]||"png").replace("jpeg","jpg")));return}}
+ const t=(cd.getData("text")||"").trim(),tg=e.target.tagName;if(/^https?:\/\/\S+$/i.test(t)&&tg!=="TEXTAREA"&&tg!=="INPUT"){e.preventDefault();$("#url").value=t;$("#load").click()}});
+$("#pasteB").onclick=async()=>{try{const items=await navigator.clipboard.read();
+ for(const it of items)for(const t of it.types)if(t.startsWith("image/")||t==="application/pdf"){const b=await it.getType(t);handle(new File([b],"pasted-image."+(t.split("/")[1]||"png"),{type:t}));return}
+ say("No image found in the clipboard. Copy an image first, then try again.","wa")}
+ catch(e){say("Clipboard access is blocked here. Click anywhere on the page and press Ctrl+V (⌘V on Mac) to paste.","wa")}};
+async function toCanvas(blob,max){const bm=await createImageBitmap(blob),k=Math.min(1,max/Math.max(bm.width,bm.height)),cv=document.createElement("canvas");
+ cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height);c.drawImage(bm,0,0,cv.width,cv.height);return cv}
+const OCRP="Transcribe all text in this image into clean, faithful Markdown. The text may be English, French, Persian (Farsi, right-to-left) or a mix. Rules: keep the original language and never translate; keep the exact wording, spelling, accents, diacritics and punctuation; keep Persian half-spaces (ZWNJ) and digits as written; reproduce headings (#), bold/italic, bulleted and numbered lists, and tables (as Markdown tables); follow the correct reading order (right-to-left for Persian); ignore purely decorative elements; write [illegible] for unreadable words. Output ONLY the Markdown, with no explanations and no code fences.";
+async function loadTess(){if(window.Tesseract)return;await new Promise((res,rej)=>{const t=document.createElement("script");t.src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js";t.onload=res;t.onerror=()=>rej(new Error("Could not load Tesseract.js (network blocked?)"));document.head.appendChild(t)})}
+function tessMd(txt){return norm(txt).split(/\n\s*\n/).map(p=>{const L=p.split("\n").map(x=>x.trim()).filter(Boolean);if(!L.length)return"";
+ if(L.some(x=>LIST.test(x)))return L.map(x=>x.replace(/^[\u2022\u25CF\u25AA\u25E6\u00B7*–—]\s+/,"- ")).join("\n");
+ return L.reduce((a,x)=>a?(/\p{L}-$/u.test(a)&&/^[a-zàâäçéèêëîïôöûùüÿœæ]/.test(x)&&opt.dh?a.slice(0,-1)+x:a+" "+x):x,"")}).filter(Boolean).join("\n\n")+"\n"}
+async function tess(cv){await loadTess();const r=await Tesseract.recognize(cv,$("#oL").value,{logger:m=>{if(m.progress!=null&&m.status){prog(.1+m.progress*.85);say(m.status+" "+Math.round(m.progress*100)+"%")}}});return tessMd(r.data.text)}
+async function ocrCanvas(cv){engine=engine||await ep.then(()=>engine);
+ if(engine.n==="claude"){try{const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.92));const r=await engine.s(OCRP,{images:[b],modelTier:"complex",cache:false});
+   return r.text.replace(/^\s*```(?:markdown|md)?\s*\n/i,"").replace(/\n```\s*$/,"").trim()+"\n"}
+  catch(e){if(e&&(e.code==="not_granted"||e.code==="unavailable")){engine={n:"tess"};$("#eng").textContent="OCR engine: Tesseract.js (Claude Vision was not allowed)";$("#ocrBox").classList.remove("hide")}else throw new Error(e.message||e.code||"Claude Vision failed")}}
+ return tess(cv)}
+async function convertImage(){$("#go").disabled=true;say("Preparing image…");prog(.05);
+ try{const cv=await toCanvas(srcImg,2600);say("Recognizing text…");const t=await ocrCanvas(cv);$("#out").value=t;prog(1);setStats();render();
+  say(t.trim()?"Done · image converted with "+(engine.n==="claude"?"Claude Vision":"Tesseract")+".":"No text was found in this image.",t.trim()?"ok":"wa")}
+ catch(e){prog(1);say("OCR failed: "+(e.message||e),"er")}$("#go").disabled=false}
+async function ocrPdf(pdf){const N=Math.min(pdf.numPages,(engine&&engine.n==="claude")?25:60),parts=[];
+ for(let n=1;n<=N;n++){say("OCR page "+n+" of "+N+"…");prog(.05+.9*(n-1)/N);const pg=await pdf.getPage(n),vp=pg.getViewport({scale:2.2}),cv=document.createElement("canvas");
+  cv.width=vp.width;cv.height=vp.height;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:c,viewport:vp}).promise;parts.push((await ocrCanvas(cv)).trim())}
+ if(pdf.numPages>N)parts.push("> Only the first "+N+" pages were OCR’d.");return parts.join("\n\n"+(opt.pb?"---\n\n":""))+"\n"}
 </script>
 </body>
 </html>
